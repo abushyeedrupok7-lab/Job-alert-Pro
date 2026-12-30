@@ -1,0 +1,111 @@
+name: Build APK
+on: [push, workflow_dispatch]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Create app files
+        run: |
+          mkdir -p src/main/java/com/jobalert
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = 'JobAlert'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.jobalert'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.jobalert'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Job Alert"
+                  android:theme="@android:style/Theme.DeviceDefault">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > src/main/java/com/jobalert/MainActivity.java <<'EOF'
+          package com.jobalert;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+
+          public class MainActivity extends Activity {
+              private final String[][] sites = {
+                  {"Teletalk AllJobs", "https://alljobs.teletalk.com.bd"},
+                  {"Bdjobs", "https://www.bdjobs.com"},
+                  {"প্রথম আলো চাকরি", "https://www.prothomalo.com/chakri"},
+                  {"কালবেলা", "https://www.kalbela.com"},
+                  {"আমার দেশ", "https://www.dailyamardesh.com"},
+                  {"ইত্তেফাক", "https://www.ittefaq.com.bd"},
+                  {"ইনকিলাব", "https://dailyinqilab.com"},
+                  {"যুগান্তর", "https://www.jugantor.com"},
+                  {"কালের কণ্ঠ", "https://www.kalerkantho.com"},
+                  {"বাংলাদেশ প্রতিদিন", "https://www.bd-pratidin.com"},
+                  {"দৈনিক শিক্ষা", "https://www.dainikshiksha.com"}
+              };
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  LinearLayout list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  list.setPadding(32, 32, 32, 32);
+                  for (String[] site : sites) {
+                      Button b = new Button(this);
+                      b.setText(site[0]);
+                      b.setAllCaps(false);
+                      b.setOnClickListener(v -> startActivity(
+                          new Intent(Intent.ACTION_VIEW, Uri.parse(site[1]))));
+                      list.addView(b);
+                  }
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.addView(list);
+                  setContentView(scroll);
+              }
+          }
+          EOF
+
+      - run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JobAlert-APK
+          path: build/outputs/apk/debug/*.apk
